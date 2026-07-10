@@ -178,6 +178,11 @@ body {
     filter: drop-shadow(1px 1px 1px #000);
   }
 
+  // macOSのネイティブ信号機ボタン（左上）と重ならないよう余白を確保する
+  &.is-mac {
+    padding-left: 76px;
+  }
+
   $transition-duration: 0.4s;
   $height: $titlebar-height;
   $button-size: 44px;

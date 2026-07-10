@@ -412,6 +412,10 @@ const isDragable = (): boolean => {
   return !props.timeline_pressed
 }
 
+// macOSはtitleBarStyle:'hidden'でネイティブ信号機ボタンが左上に表示されるため、
+// タイトルバー内のレイアウト・独自の最小化/閉じるボタンをそれに合わせて調整する
+const isMac = Env.isMac
+
 const isAssistShown = computed((): boolean => {
   return gameSetting.assistInGame
 })
@@ -1063,7 +1067,7 @@ if (EnvRenderer.isTestMode) {
 </script>
 
 <template>
-  <div class="titlebar" :class="{ 'is-taiha-singeki': taiha_singeki }" ref="titlebarEl">
+  <div class="titlebar" :class="{ 'is-taiha-singeki': taiha_singeki, 'is-mac': isMac }" ref="titlebarEl">
     <div>
       <div class="icon-container" :style="iconContainerStyle">
         <img class="icon app" src="../assets/img/titlebar/app-icon.png" />
@@ -1274,9 +1278,11 @@ if (EnvRenderer.isTestMode) {
         >
           <TopMostImage />
         </div>
-        <div class="titlebar-button" title="最小化" @click="onMinimize"><span>&#x2014;</span></div>
+        <div v-if="!isMac" class="titlebar-button" title="最小化" @click="onMinimize">
+          <span>&#x2014;</span>
+        </div>
         <!--<div class="button" @click="onMaximize"><span>&#9744;</span></div>-->
-        <div class="titlebar-button close" title="閉じる" @click="onClose">
+        <div v-if="!isMac" class="titlebar-button close" title="閉じる" @click="onClose">
           <span>&#10005;</span>
         </div>
       </div>

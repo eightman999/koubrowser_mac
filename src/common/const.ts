@@ -17,6 +17,10 @@ export type SupportCodecs =
 export class Const {
   static readonly InGameAssistDisplayRequirementWidth = 1800
   static readonly InGameAssistDisplayRequirementHeight = 960
+  // ディスプレイが InGameAssistDisplayRequirementWidth/Height に満たない場合でも、
+  // この倍率以上で統合レイアウトを表示できるなら別ウインドウ(assistRestricted)に
+  // フォールバックしない
+  static readonly InGameAssistMinScale = 0.75
   static readonly GameWidth = 1200
   static readonly GameHeight = 720
   static readonly GameBarHeight = 40

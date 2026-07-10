@@ -131,9 +131,14 @@ type UpdateChannel = 'beta' | 'latest'
  */
 const calcMainWindowSize = (isAssistInGame: boolean): { width: number; height: number } => {
   if (isAssistInGame) {
-    const width = Const.GameWidth + Const.AssistWidth
-    const height =
-      Const.GameHeight + Const.GameBarHeight + Const.TitleBarHeight + Const.AssistBottomHeight
+    // gameSetting.zoom_factor は起動時/切替時にディスプレイの作業領域へ収まる最大倍率で
+    // 設定される（AppStuff.calcAssistInGameZoomFactor）。ここで乗算しウインドウ全体を
+    // 元の比率のまま拡大する。
+    const scale = gameSetting.zoom_factor
+    const width = Math.round((Const.GameWidth + Const.AssistWidth) * scale)
+    const height = Math.round(
+      (Const.GameHeight + Const.GameBarHeight + Const.TitleBarHeight + Const.AssistBottomHeight) * scale
+    )
     return { width, height }
   }
 
@@ -170,19 +175,13 @@ const calcMainWindowMinSize = (): { minWidth: number; minHeight: number, frame_r
  * 
  */
 const isAssistRestricted = (): boolean => {
-  //screen.getAllDisplays().forEach(el => console.log(el));
-  // const pdisp = screen.getPrimaryDisplay()
-  // const ok = [pdisp].some((el) => {
-  //   return el.bounds.height >= Const.InGameAssistDisplayRequirementHeight && 
-  //   el.bounds.width >= Const.InGameAssistDisplayRequirementWidth
-  // })
-  //debug('primary display:', pdisp, 'has required size:', ok)
+  // ディスプレイが1800x960に届かなくても、InGameAssistMinScale以上の倍率で
+  // 統合レイアウトを表示できるなら別ウインドウ(assistRestricted)にはしない
   const ok = screen
     .getAllDisplays()
     .some((el) => {
-      return el.bounds.height >= Const.InGameAssistDisplayRequirementHeight && 
-      el.bounds.width >= Const.InGameAssistDisplayRequirementWidth}
-    )
+      return AppStuff.calcAssistInGameZoomFactor(el.bounds.width, el.bounds.height) >= Const.InGameAssistMinScale
+    })
   return !ok;
 }
 
@@ -296,6 +295,11 @@ export class KcApp {
     debug('app dir(user data):', app.getPath('userData'))
     debug('app launch id:', appLaunchId)
 
+    // macOS は BrowserWindow.setMenu が無効なため、アプリ全体に一つのメニューを適用する
+    if (process.platform === 'darwin') {
+      Menu.setApplicationMenu(KcApp.buildMacApplicationMenu())
+    }
+
     // start worker driver
     WorkersStart(getMainDir());
 
@@ -344,6 +348,16 @@ export class KcApp {
     // 取得できない場合、undef
     const restoredMainWindowBounds = appSetting.restoreMainWindowBounds(gameSetting.isAssistInGame)
 
+    // assistInGame（統合レイアウト）の場合、起動時のディスプレイ作業領域に合わせて
+    // ウインドウ全体を拡大表示する倍率を都度計算する
+    if (gameSetting.isAssistInGame) {
+      const primaryWorkArea = screen.getPrimaryDisplay().workArea
+      gameSetting.zoom_factor = AppStuff.calcAssistInGameZoomFactor(
+        primaryWorkArea.width,
+        primaryWorkArea.height
+      )
+    }
+
     // メインウインドウ表示サイズ
     const mainWindowSize = ((): { width: number, height: number, resizable: boolean } => {
 
@@ -381,7 +395,7 @@ export class KcApp {
         // 表示位置保存が無い場合、プライマリディスプレイに表示する
         const primaryDisplay = screen.getPrimaryDisplay()
         const bounds = primaryDisplay.workArea
-        return { x: bounds.x, y: bounds.y + (bounds.height - mainWindowSize.height)/2 }
+        return { x: bounds.x, y: Math.floor(bounds.y + (bounds.height - mainWindowSize.height)/2) }
       }
 
       // 前回起動座標が無効
@@ -416,6 +430,7 @@ export class KcApp {
       fullscreenable: false,
       maximizable: false,
       titleBarStyle: 'hidden',
+      trafficLightPosition: { x: 12, y: 10 },
       frame: false,
       resizable: !gameSetting.isAssistInGame,
       backgroundColor: '#000',
@@ -432,6 +447,14 @@ export class KcApp {
       }
     }
     this.main_window = new BrowserWindow(mainWindowOptions)
+
+    // assistInGame（統合レイアウト）拡大表示時、アシストパネル等を含むウインドウ全体を
+    // ゲームwebviewと同じ倍率でズームする（ゲームwebview側は gameSetting.zoom_factor の
+    // 変更がレンダラーへ同期され Game.vue 側で個別に適用される）
+    if (gameSetting.isAssistInGame && gameSetting.zoom_factor !== 1) {
+      const applyOuterZoom = (): void => this.main_window.webContents.setZoomFactor(gameSetting.zoom_factor)
+      this.main_window.webContents.once('dom-ready', applyOuterZoom)
+    }
 
     // ゲームのみ表示で保存されていたサイズを復元
     const restoredGameOnlySize = appSetting.restoreGameOnlySize()
@@ -531,7 +554,7 @@ export class KcApp {
         // 補正はウインドウ非表示で作成後に行う
         const primaryDisplay = screen.getPrimaryDisplay()
         const bounds = primaryDisplay.workArea
-        const y = Math.max(bounds.y, bounds.y + (bounds.height-Const.InGameAssistDisplayRequirementHeight)/2)
+        const y = Math.floor(Math.max(bounds.y, bounds.y + (bounds.height-Const.InGameAssistDisplayRequirementHeight)/2))
         // debug('assist window position for restricted:', 
         //   { x: bounds.x + bounds.width - Const.AssistWidth, y, display: primaryDisplay,
         //     assistWindowWidth: Const.AssistWidth,
@@ -547,7 +570,7 @@ export class KcApp {
       const mainRect = this.main_window.getNormalBounds();
       const display = screen.getDisplayMatching(this.main_window.getBounds());
       const bounds = display.workArea
-      const y = Math.max(bounds.y, bounds.y + (bounds.height-Const.InGameAssistDisplayRequirementHeight)/2)
+      const y = Math.floor(Math.max(bounds.y, bounds.y + (bounds.height-Const.InGameAssistDisplayRequirementHeight)/2))
 
       // 空き領域判定
       const intersectRect = RectUtil.intersect(mainRect, bounds)
@@ -586,8 +609,8 @@ export class KcApp {
       display: assistWindowPosition.display,
     })
 
-    const iconPath = app.isPackaged 
-      ? path.join(process.resourcesPath, 'resources/app.ico') : path.join(__dirname, '../../resources/app.ico')
+    const iconPath = app.isPackaged
+      ? path.join(process.resourcesPath, 'resources/app.png') : path.join(__dirname, '../../resources/app.png')
     this.assist_window = new BrowserWindow({
       title: '甲ブラウザ',
       icon: iconPath,
@@ -675,8 +698,8 @@ export class KcApp {
     const x = area.x + Math.floor((area.width - width) / 2)
     const y = area.y + Math.floor((area.height - height) / 2)
     const iconPath = app.isPackaged
-      ? path.join(process.resourcesPath, 'resources/app.ico')
-      : path.join(__dirname, '../../resources/app.ico')
+      ? path.join(process.resourcesPath, 'resources/app.png')
+      : path.join(__dirname, '../../resources/app.png')
 
     const additionalArguments: string[] = [];
     if (Env.isTestMode) {
@@ -846,32 +869,35 @@ export class KcApp {
   }
 
   /**
-   * カスタムメニュー設定
+   * フォーカス中ウインドウの戻る/進む
    */
-  private static buildCustomMenu(): Menu {
-    const goBackFoward = (id: number, isBack: boolean) => {
-      const w = BrowserWindow.fromId(id)
-      if (w) {
-        const wc = w.webContents
-        if (isBack) {
-          if (wc.navigationHistory.canGoBack()) {
-            wc.navigationHistory.goBack()
-          }
-        } else {
-          if (wc.navigationHistory.canGoForward()) {
-            wc.navigationHistory.goForward()
-          }
+  private static goBackForward(id: number, isBack: boolean): void {
+    const w = BrowserWindow.fromId(id)
+    if (w) {
+      const wc = w.webContents
+      if (isBack) {
+        if (wc.navigationHistory.canGoBack()) {
+          wc.navigationHistory.goBack()
+        }
+      } else {
+        if (wc.navigationHistory.canGoForward()) {
+          wc.navigationHistory.goForward()
         }
       }
-    };
+    }
+  }
 
+  /**
+   * カスタムメニュー設定（Windows/Linux: window.setMenu で個別ウインドウに適用）
+   */
+  private static buildCustomMenu(): Menu {
     const template: (MenuItem | Electron.MenuItemConstructorOptions)[] = [
       {
         label: 'ファイル',
         submenu: [
           {
             label: '閉じる',
-            accelerator: 'Ctrl+W',
+            accelerator: 'CmdOrCtrl+W',
             role: 'close',
           }
         ]
@@ -881,7 +907,7 @@ export class KcApp {
         submenu: [
           {
             label: 'リロード',
-            accelerator: 'Ctrl+R',
+            accelerator: 'CmdOrCtrl+R',
             role: 'reload',
           },
           {
@@ -892,12 +918,12 @@ export class KcApp {
           },
           {
             label: 'キャッシュを無視してリロード',
-            accelerator: 'Ctrl+Shift+R',
+            accelerator: 'CmdOrCtrl+Shift+R',
             role: 'forceReload',
           },
           {
             label: 'キャッシュを無視してリロード',
-            accelerator: 'Ctrl+F5',
+            accelerator: 'CmdOrCtrl+F5',
             role: 'forceReload',
             visible: false
           },
@@ -905,12 +931,12 @@ export class KcApp {
           {
             label: '戻る',
             accelerator: 'Alt+Left',
-            click: (_menuItem, window) => goBackFoward(window?.id ?? -1, true)
+            click: (_menuItem, window) => KcApp.goBackForward(window?.id ?? -1, true)
           },
           {
             label: '進む',
             accelerator: 'Alt+Right',
-            click: (_menuItem, window) => goBackFoward(window?.id ?? -1, false)
+            click: (_menuItem, window) => KcApp.goBackForward(window?.id ?? -1, false)
           },
           { type: 'separator' },
           {
@@ -926,8 +952,70 @@ export class KcApp {
   }
 
   /**
-   * 
-   * @param window 
+   * macOS用アプリケーションメニュー（Menu.setApplicationMenu でアプリ全体に一つ適用）
+   * mac は BrowserWindow.setMenu が無効なため、buildCustomMenu 相当の項目をここに統合する。
+   * reload/forceReload/toggleDevTools は role 指定によりフォーカス中ウインドウへ自動適用される。
+   */
+  private static buildMacApplicationMenu(): Menu {
+    const template: Electron.MenuItemConstructorOptions[] = [
+      {
+        label: app.name,
+        submenu: [
+          { role: 'about' },
+          { type: 'separator' },
+          { role: 'services' },
+          { type: 'separator' },
+          { role: 'hide' },
+          { role: 'hideOthers' },
+          { role: 'unhide' },
+          { type: 'separator' },
+          { role: 'quit' }
+        ]
+      },
+      {
+        label: '編集',
+        submenu: [
+          { role: 'undo' },
+          { role: 'redo' },
+          { type: 'separator' },
+          { role: 'cut' },
+          { role: 'copy' },
+          { role: 'paste' },
+          { role: 'selectAll' }
+        ]
+      },
+      {
+        label: '表示',
+        submenu: [
+          { label: 'リロード', accelerator: 'CmdOrCtrl+R', role: 'reload' },
+          { label: 'キャッシュを無視してリロード', accelerator: 'CmdOrCtrl+Shift+R', role: 'forceReload' },
+          { type: 'separator' },
+          {
+            label: '戻る',
+            accelerator: 'Cmd+[',
+            click: (_menuItem, window) => KcApp.goBackForward(window?.id ?? -1, true)
+          },
+          {
+            label: '進む',
+            accelerator: 'Cmd+]',
+            click: (_menuItem, window) => KcApp.goBackForward(window?.id ?? -1, false)
+          },
+          { type: 'separator' },
+          { label: '開発者ツール', accelerator: 'Cmd+Option+I', role: 'toggleDevTools' }
+        ]
+      },
+      {
+        label: 'ウインドウ',
+        role: 'windowMenu'
+      }
+    ]
+
+    return Menu.buildFromTemplate(template)
+  }
+
+  /**
+   *
+   * @param window
    */
   private static setCustomMenu(window: BrowserWindow): void {
     window.setMenu(KcApp.buildCustomMenu())
@@ -1023,6 +1111,13 @@ export class KcApp {
       gameSetting.zoom_factor = 1
     }
 
+    if (show) {
+      // 統合レイアウトへ切り替える際、現在表示されているディスプレイの作業領域に
+      // 合わせて全体倍率を再計算する
+      const workArea = screen.getDisplayMatching(this.mainWindow.getBounds()).workArea
+      gameSetting.zoom_factor = AppStuff.calcAssistInGameZoomFactor(workArea.width, workArea.height)
+    }
+
     gameSetting.setAssistInGame(show)
     this.mainWindow.setResizable(!gameSetting.isAssistInGame)
 
@@ -1035,7 +1130,10 @@ export class KcApp {
       this.mainWindow.setMinimumSize(minWidth, minHeight)
     }
     debug('resize main window contents size', this.mainWindow.getContentSize())
-    if (!gameSetting.isAssistInGame) {
+    if (gameSetting.isAssistInGame) {
+      this.mainWindow.webContents.setZoomFactor(gameSetting.zoom_factor)
+    } else {
+      this.mainWindow.webContents.setZoomFactor(1)
       gameSetting.zoom_factor = AppStuff.calcGameZoomFactor(size.width)
     }
     this.nohandle_resize = false
@@ -2132,6 +2230,12 @@ export class KcApp {
   private onResize(): void {
     if (this.nohandle_resize) {
       debug('mainWindow handle esize')
+      return
+    }
+
+    // 統合レイアウト（assistInGame）はリサイズ不可・専用の倍率計算(zoom_factor)で
+    // サイズ管理しているため、ゲームのみモード用のここでの再計算は行わない
+    if (gameSetting.isAssistInGame) {
       return
     }
 

@@ -154,7 +154,13 @@ if (!gotTheLock) {
 app.on('activate', function () {
   // On macOS it's common to re-create a window in the app when the
   // dock icon is clicked and there are no other windows open.
-  if (BrowserWindow.getAllWindows().length === 0) {
+  // KcApp registers ipcMain handlers in its constructor, which throws if
+  // called twice in the same process, so only the very first activation
+  // (before any KcApp exists) is allowed to create one. If all windows are
+  // later closed on macOS, clicking the dock icon currently does nothing
+  // instead of reopening a window — reopening from existing app state is
+  // not implemented yet.
+  if (BrowserWindow.getAllWindows().length === 0 && getKcApp() === undefined) {
     createWindow()
   }
 })

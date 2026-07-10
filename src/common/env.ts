@@ -13,4 +13,8 @@ export class Env {
   static get isTestMode(): boolean {
     return isTestMode
   }
+
+  static get isMac(): boolean {
+    return process.platform === 'darwin'
+  }
 }
