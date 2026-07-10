@@ -1,5 +1,9 @@
 appId: com.koubrowser.app
-productName: 甲ブラウザ
+# 注意: productNameは必ずASCIIにすること。
+# 非ASCII名だとmacOS 26.xでCFBundleName(NFC)とディスク上のHelper.app名(NFD)の
+# Unicode正規化不一致が起き、パッケージ版が起動即クラッシュする。
+# 日本語の表示名はmac.extendInfoのCFBundleDisplayNameとnsis.shortcutNameで指定する。
+productName: KouBrowser
 directories:
   buildResources: build
 files:
@@ -29,19 +33,21 @@ win:
   executableName: KouBrowser
 nsis:
   artifactName: KouBrowser-${version}-win-setup.${ext}
-  shortcutName: ${productName}
-  uninstallDisplayName: ${productName}
+  shortcutName: 甲ブラウザ
+  uninstallDisplayName: 甲ブラウザ
   createDesktopShortcut: always
   installerIcon: build/icon.ico
   uninstallerIcon: build/icon.ico
   installerHeaderIcon: build/icon.ico
 mac:
   entitlementsInherit: build/entitlements.mac.plist
+  # extendInfoはマッピング形式で書くこと（リスト形式だと"0"キーに入って一切反映されない）
   extendInfo:
-    - NSCameraUsageDescription: Application requests access to the device's camera.
-    - NSMicrophoneUsageDescription: Application requests access to the device's microphone.
-    - NSDocumentsFolderUsageDescription: Application requests access to the user's Documents folder.
-    - NSDownloadsFolderUsageDescription: Application requests access to the user's Downloads folder.
+    CFBundleDisplayName: 甲ブラウザ
+    NSCameraUsageDescription: Application requests access to the device's camera.
+    NSMicrophoneUsageDescription: Application requests access to the device's microphone.
+    NSDocumentsFolderUsageDescription: Application requests access to the user's Documents folder.
+    NSDownloadsFolderUsageDescription: Application requests access to the user's Downloads folder.
   notarize: false
 dmg:
   artifactName: KouBrowser-${version}.${ext}
