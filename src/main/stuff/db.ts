@@ -1,5 +1,5 @@
 import type { Query, DbName, Insert, Update, Remove, UpdateRes, Operation } from '@common/record'
-import NeDB from 'nedb'
+import NeDB from "@seald-io/nedb"
 import path from 'node:path'
 
 /**

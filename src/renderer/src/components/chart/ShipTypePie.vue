@@ -61,7 +61,7 @@ function createChart() {
       outside: true, // ツールチップとラベルが重なる場合、ツールチップを前面に表示するために設定
       headerFormat: '',
       formatter: function () {
-        const p = this.point;
+        const p = this;
         const name = p.name === '-' ? 'なし' : p.name;
         return `<span>${name}: ${p.y}</span><br/><span>${Highcharts.numberFormat(p.percentage!,1)}%</span>`;
       },
@@ -109,7 +109,7 @@ function createChart() {
           overflow: 'allow',  // はみ出しを許可
           distance: -33,
           formatter: function() {
-            return `<div class="ship-type-pie-label"><b>${this.point.name}</b><br/>${Highcharts.numberFormat(this.percentage,1)}%</div>`;
+            return `<div class="ship-type-pie-label"><b>${this.name}</b><br/>${Highcharts.numberFormat(this.percentage!,1)}%</div>`;
           },
           style: {
             fontSize: '12px',

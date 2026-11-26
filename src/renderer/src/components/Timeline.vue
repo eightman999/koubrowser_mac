@@ -564,9 +564,9 @@ function drawDailyScoreChart(
       useHTML: true,
       backgroundColor: '#000',
       style: { color: '#fff' },
-      formatter: function (this: Highcharts.TooltipFormatterContextObject): string {
+      formatter: function (this: Highcharts.Point): string {
         const points = this.points ?? []
-        const index = points.length > 0 ? points[0].point.index : 0
+        const index = points.length > 0 ? points[0].index : 0
         const dateLabel = tooltipCategories[index] ?? `${this.x}`
         let html = `<span style="line-height:18px;">${dateLabel}</span><br/>`
         points.forEach((p) => {

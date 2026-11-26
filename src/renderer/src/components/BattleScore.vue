@@ -2,7 +2,7 @@
 import { computed, ref, toRaw } from 'vue'
 import { onMounted, onUnmounted } from 'vue'
 import Highcharts, { AxisLabelsFormatterContextObject, SeriesFlagsOptions, SeriesOptionsType, Tooltip, XAxisOptions, YAxisOptions } from 'highcharts/highstock'
-import noDataToDisplay from 'highcharts/modules/no-data-to-display'
+import 'highcharts/modules/no-data-to-display'
 import { 
   BattleRecord, 
   ClearItemGetRecord, 
@@ -26,7 +26,6 @@ import ForecastChartImage from '@assets/img/forecast-chart.svg'
 import CheckImage from '@assets/img/check-only.svg'
 import { SessionStorageKeyName } from '@renderer/store/storage_key'
 
-noDataToDisplay(Highcharts)
 
 type DateRange = {
   start: Date;
@@ -690,7 +689,7 @@ const getWeekDayText = (year: number, month: number, date: number): string => {
 }
 
 function shareTooltipFormatter(
-  ctx: Highcharts.TooltipFormatterContextObject, 
+  ctx: Highcharts.Point, 
   tooltip: Tooltip) {
 
   const info = tooltip.chart.__chartInfo;
@@ -775,11 +774,11 @@ function shareTooltipFormatter(
 }
 
 function flagTooltipFormatter(
-  ctx: Highcharts.TooltipFormatterContextObject, 
+  ctx: Highcharts.Point, 
   tooltip: Tooltip) {
 
   const info = tooltip.chart.__chartInfo;
-  if (!info || ctx.point.options.id !== SeriesTypes.flags) {
+  if (!info || ctx.options.id !== SeriesTypes.flags) {
     return ''
   }
 
@@ -961,7 +960,7 @@ function drawChart(info: ChartInfo, isNew: boolean) {
         color: tooltipFontColor,
         fontFamily: tooltipFontfamily,
       },
-      formatter: function(this: Highcharts.TooltipFormatterContextObject, tooltip: Tooltip) {
+      formatter: function(this: Highcharts.Point, tooltip: Tooltip) {
         //debug('tooltip formatter this:', this, tooltip);
         if (this.points && this.points.length > 0) {
           return shareTooltipFormatter(this, tooltip);

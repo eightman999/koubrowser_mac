@@ -27,7 +27,7 @@ function createChart() {
     tooltip: { 
       headerFormat: '',
       formatter: function () {
-        const p = this.point;
+        const p = this;
         const name = p.name === '-' ? 'なし' : p.name;
         return `<span>${name}: ${p.y}</span><br/><span>${Highcharts.numberFormat(p.percentage!,2)}%</span>`;
       },

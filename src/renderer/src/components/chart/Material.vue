@@ -4,10 +4,9 @@ import type { MaterialChartData } from '@common/record'
 import ChartImage from '@assets/img/chart.svg'
 import moment from 'moment'
 import Highcharts from 'highcharts'
-import noDataToDisplay from 'highcharts/modules/no-data-to-display'
+import 'highcharts/modules/no-data-to-display'
 import * as chartStuff from '@renderer/components/chart/stuff'
 
-noDataToDisplay(Highcharts)
 
 // loadingはchart描画後に要素が削除されることから false に設定不要
 const isLoading = ref<boolean>(true);
@@ -135,7 +134,7 @@ function drawChart(datas: MaterialChartData): void {
     { type: 'all', text: '全て' }
   ];
   
-  function TooltipFormatter(this: Highcharts.TooltipFormatterContextObject,
+  function TooltipFormatter(this: Highcharts.Point,
     _tooltip: Highcharts.Tooltip): (false|string|Array<(string|null|undefined)>|null|undefined) {
 
     //console.log('tooltip', this, tooltip);
@@ -168,9 +167,9 @@ function drawChart(datas: MaterialChartData): void {
     };
 
     const htmls = this.points?.reduce((acc: string[], el: any) => {
-      const series_type: SeriesType = el.point.series.userOptions.id! as SeriesType;
-      const prev_point = findPrevPoint(el.point, el.point.series.points);
-      const value = Math.floor(el.point.y!);
+      const series_type: SeriesType = el.series.userOptions.id! as SeriesType;
+      const prev_point = findPrevPoint(el, el.series.points);
+      const value = Math.floor(el.y!);
       const prev_value = prev_point ? value - Math.floor(prev_point.y!) : '';
       const html = `<div class="s-icon titlebar-${series_type} tip-text ${series_type}"> ${value} ${formatDiffValue(prev_value)}</div>`;
       acc.push(html);
